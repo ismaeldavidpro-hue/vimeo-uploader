@@ -1,12 +1,14 @@
 name: Manter backend acordado
 
 # Acorda/mantem o backend do Render (plano gratuito dorme apos ~15 min parado).
-# Horario: 07:00-20:59 (Brasilia), segunda a sabado. Cron em UTC (Brasilia = UTC-3).
+# Horario: 07:00-23:59 (Brasilia), todos os dias. Cron em UTC (Brasilia = UTC-3):
+# 10:00-23:59 UTC + 00:00-02:59 UTC do dia seguinte.
 # Fora desse horario o servico dorme, para nao gastar as 750 h gratuitas/mes do Render,
-# que sao compartilhadas entre todos os servicos gratuitos da conta.
+# que sao compartilhadas entre todos os servicos gratuitos da conta (~535 h/mes neste horario).
+# Intervalo de 10 min (o Render dorme com 15 min sem requisicao; o GitHub atrasa execucoes).
 on:
   schedule:
-    - cron: '*/5 10-23 * * 1-6'
+    - cron: '*/10 10-23,0-2 * * *'
   workflow_dispatch:
 
 permissions: {}
