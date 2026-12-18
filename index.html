@@ -546,27 +546,50 @@ document.getElementById('btn-login').addEventListener('click', async () => {
   btn.disabled = true
   btn.textContent = 'Verificando...'
   errEl.style.display = 'none'
-  try {
-    const res = await fetch(WORKER_URL + '/upload', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: pass, fileName: 'test', fileSize: 0 }),
-    })
-    if (res.status === 401) {
-      errEl.textContent = 'Senha incorreta. Tente novamente.'
-      errEl.style.display = 'block'
-    } else {
-      sessionPassword = pass
-      document.getElementById('screen-login').style.display = 'none'
-      document.getElementById('screen-upload').style.display = 'block'
+  // O servidor (Render, plano gratuito) dorme por inatividade e leva até ~1 min
+  // para acordar. Nesse tempo a chamada falha ou volta 5xx: tentamos de novo.
+  const deadline = Date.now() + 90000
+  let tentativa = 0
+  let resultado = 'falha'
+  while (true) {
+    tentativa++
+    try {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 20000)
+      const res = await fetch(WORKER_URL + '/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, fileName: 'test', fileSize: 0 }),
+        signal: ctrl.signal,
+      })
+      clearTimeout(timer)
+      if (res.status === 401) { resultado = 'senha'; break }
+      // Senha válida: o backend responde 400 (dados inválidos de propósito, tamanho 0) ou 2xx
+      if (res.ok || res.status === 400) { resultado = 'ok'; break }
+    } catch (_) {
+      // erro de rede / timeout: servidor provavelmente acordando
     }
-  } catch {
-    errEl.textContent = 'Erro de conexão. Verifique sua internet.'
+    if (Date.now() >= deadline) break
+    btn.textContent = 'Acordando o servidor... (' + tentativa + ')'
+    await new Promise(r => setTimeout(r, 3000))
+  }
+  if (resultado === 'ok') {
+    sessionPassword = pass
+    document.getElementById('screen-login').style.display = 'none'
+    document.getElementById('screen-upload').style.display = 'block'
+  } else if (resultado === 'senha') {
+    errEl.textContent = 'Senha incorreta. Tente novamente.'
+    errEl.style.display = 'block'
+  } else {
+    errEl.textContent = 'Não foi possível conectar ao servidor. Verifique sua internet e tente de novo em instantes.'
     errEl.style.display = 'block'
   }
   btn.disabled = false
   btn.textContent = 'Entrar'
 })
+
+// Acorda o servidor assim que a página abre, para o login já encontrá-lo pronto
+fetch(WORKER_URL + '/', { mode: 'no-cors' }).catch(() => {})
 
 // Drop zone
 const dropZone = document.getElementById('drop-zone')
