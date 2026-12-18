@@ -1,0 +1,23 @@
+name: Manter backend acordado
+
+# Acorda/mantem o backend do Render (plano gratuito dorme apos ~15 min parado).
+# Horario: 07:00-20:59 (Brasilia), segunda a sabado. Cron em UTC (Brasilia = UTC-3).
+# Fora desse horario o servico dorme, para nao gastar as 750 h gratuitas/mes do Render,
+# que sao compartilhadas entre todos os servicos gratuitos da conta.
+on:
+  schedule:
+    - cron: '*/5 10-23 * * 1-6'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping backend
+        run: |
+          curl -sS -o /dev/null -w "HTTP %{http_code} em %{time_total}s\n" \
+            --max-time 120 --retry 3 --retry-delay 10 --retry-all-errors \
+            https://vimeo-backend-eumu.onrender.com/
